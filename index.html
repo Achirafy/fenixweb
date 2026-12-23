@@ -426,7 +426,7 @@
 
   </style>
 </head>
-<body class="locked">
+<body>
 <style>
 body.locked>*:not(#gate){display:none!important}
 body:not(.locked) #gate{display:none}
@@ -438,7 +438,7 @@ body:not(.locked) #gate{display:none}
 </style>
 <main id="gate">
   <h1>Fênix Web</h1>
-  <p id="gTitle">Entre para ver o site.</p>
+  <p id="gTitle">Entre ou crie conta para continuar.</p>
   <form id="gForm">
     <div id="gExtra" hidden><input id="gName" placeholder="Nome" autocomplete="name"><input id="gPhone" type="tel" placeholder="Telefone" autocomplete="tel"></div>
     <input id="gEmail" type="email" placeholder="Email" required autocomplete="email">
@@ -446,7 +446,8 @@ body:not(.locked) #gate{display:none}
     <button id="gSend">Entrar</button>
     <button type="button" id="gSwap">Criar conta nova</button>
   </form>
-  <p id="gMsg" role="status">A carregar...</p>
+  <p id="gMsg" role="status"></p>
+  <button type="button" id="gClose" onclick="document.body.classList.remove('locked')" style="background:#555">Voltar ao site</button>
 </main>
 
 
@@ -475,7 +476,7 @@ body:not(.locked) #gate{display:none}
     </nav>
 
     <div class="header-actions">
-      <button class="btn-outline" type="button" onclick="signOut()" style="padding:9px 12px;font-size:12px">Sair</button>
+      <button class="btn-outline" type="button" id="authBtn" onclick="openClientAccess()" style="padding:9px 12px;font-size:12px">Entrar</button>
       <button class="wa-pill" type="button" onclick="openModal('modalWhatsApp')">
         <span>💬</span><div><small>Fale connosco</small><strong>WhatsApp</strong></div>
       </button>
@@ -883,13 +884,17 @@ body:not(.locked) #gate{display:none}
       $('gSend').disabled = false;
       $('gMsg').textContent = error ? 'Não foi possível: ' + error.message : (data.session ? '' : 'Confirme a conta no seu email.');
     };
+    let logged = false;
     db.auth.onAuthStateChange((event, session) => {
-      document.body.classList.toggle('locked', !session);
-      if (!session) $('gMsg').textContent = '';
+      logged = !!session;
+      $('authBtn').textContent = logged ? 'Sair' : 'Entrar';
+      if (logged) document.body.classList.remove('locked');
     });
+    function askLogin() { document.body.classList.add('locked'); window.scrollTo(0, 0); }
 
     async function signOut() { await db.auth.signOut(); location.reload(); }
     async function openClientAccess() {
+      if (!logged) return askLogin();
       const { data } = await db.auth.getUser();
       if (confirm('Conta: ' + data.user.email + '\nDeseja sair?')) signOut();
     }
@@ -908,6 +913,7 @@ body:not(.locked) #gate{display:none}
       document.body.append(d); d.showModal();
     }
     async function sendRequest(row) {
+      if (!logged) { askLogin(); return false; }
       const { error } = await db.from('pedidos').insert(row);
       if (error) notice('O pedido não foi enviado: ' + error.message);
       return !error;
@@ -941,6 +947,7 @@ body:not(.locked) #gate{display:none}
 
     // ADMIN: quem manda é o Supabase (tabela admins)
     async function openAdminAccess() {
+      if (!logged) return askLogin();
       const { data } = await db.rpc('is_admin');
       if (data !== true) return notice('Área reservada ao administrador.');
       await renderAdminPanel();
